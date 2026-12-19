@@ -113,7 +113,10 @@ function reportLoadError(error: unknown, context: LoadContext) {
   preparation?.dispose(); preparation = undefined;
   showLoadError(status, error, context);
 }
-const lighting = initializeLightControls({ directional: light, fill: fillLight, headlight, lantern }, () => camera, () => controls.target, invalidateView);
+const lighting = initializeLightControls({ directional: light, fill: fillLight, headlight, lantern }, () => camera, () => controls.target, invalidateView, () => [
+  ...(walls.visible ? largeScene?.geometryBatches() ?? walls.children : []),
+  ...(surfaceGroup.visible ? surfaceGroup.children.filter(object => object.visible) : []),
+]);
 const surfaceScene = new SurfaceScene(surfaceGroup, invalidateView, error => reportLoadError(error, {
   phase: 'Loading surface image', ...(largeModel ? { file: largeModel.file } : { source: 'LOX surface image' }),
 }));

@@ -72,25 +72,33 @@ describe('lantern', () => {
 
   it('shows the relevant controls and preserves distance, per-mode falloff and directional angles when switching modes', () => {
     function control(value = '') {
-      const element = Object.assign(new EventTarget(), { value, defaultValue: value, disabled: false, hidden: false });
+      const element = Object.assign(new EventTarget(), { value, defaultValue: value, disabled: false, hidden: false, checked: false });
       return Object.defineProperty(element, 'valueAsNumber', { get: () => Number(element.value) });
     }
     const elements = Object.fromEntries(Object.entries({ 'light-mode': 'static', 'light-bearing': '27', 'light-clino': '53',
       'light-distance': '2', 'light-bearing-value': '', 'light-clino-value': '', 'light-distance-value': '', 'light-distance-control': '',
-      'light-falloff': '1', 'light-falloff-value': '', 'light-falloff-control': '' })
+      'light-falloff': '1', 'light-falloff-value': '', 'light-falloff-control': '', 'light-automatic': '', 'light-automatic-control': '' })
       .map(([id, value]) => [`#${id}`, control(value)]));
     vi.stubGlobal('document', { querySelector: (id: string) => elements[id] });
     try {
       const lights = { directional: new DirectionalLight(), fill: new HemisphereLight(), headlight: createHeadlight(), lantern: createLantern() };
       const camera = new PerspectiveCamera(), changed = vi.fn();
-      const controls = initializeLightControls(lights, () => camera, () => new Vector3(), changed);
+      const geometry = vi.fn(() => []);
+      const controls = initializeLightControls(lights, () => camera, () => new Vector3(), changed, geometry);
       const mode = elements['#light-mode'], distance = elements['#light-distance'];
       const select = (value: string) => { mode.value = value; mode.dispatchEvent(new Event('change')); };
       expect(elements['#light-distance-control'].hidden).toBe(true);
       expect(elements['#light-falloff-control'].hidden).toBe(true);
+      expect(elements['#light-automatic-control'].hidden).toBe(true);
+      expect(lights.headlight.intensity).toBe(10); expect(lights.lantern.intensity).toBe(10);
       select('follow'); expect(elements['#light-bearing'].value).toBe('0');
       select('lantern'); expect(elements['#light-distance-control'].hidden).toBe(false);
       expect(elements['#light-falloff-control'].hidden).toBe(false);
+      expect(elements['#light-automatic-control'].hidden).toBe(false);
+      const automatic = elements['#light-automatic'];
+      expect(automatic.checked).toBe(false); expect(geometry).not.toHaveBeenCalled();
+      automatic.checked = true; automatic.dispatchEvent(new Event('change'));
+      expect(geometry).toHaveBeenCalledTimes(1);
       const falloff = elements['#light-falloff'];
       expect(falloff.value).toBe('1');
       falloff.value = '2.3'; falloff.dispatchEvent(new Event('input'));
@@ -103,11 +111,15 @@ describe('lantern', () => {
       select('static'); expect(elements['#light-bearing'].value).toBe('27'); expect(elements['#light-clino'].value).toBe('53');
       expect(elements['#light-bearing'].disabled).toBe(false);
       select('headlight'); expect(falloff.value).toBe('1'); expect(elements['#light-falloff-control'].hidden).toBe(false);
+      expect(automatic.checked).toBe(false);
       falloff.value = '0'; falloff.dispatchEvent(new Event('input')); expect(lights.headlight.decay).toBe(0);
       select('lantern'); expect(distance.value).toBe('12.5'); expect(falloff.value).toBe('2.3');
+      expect(automatic.checked).toBe(true);
+      automatic.checked = false; automatic.dispatchEvent(new Event('change')); expect(lights.lantern.intensity).toBe(10);
       expect(lights.lantern.decay).toBe(2.3); expect(lights.headlight.decay).toBe(0);
       select('follow'); expect(elements['#light-bearing'].value).toBe('0'); expect(elements['#light-clino'].value).toBe('0');
       expect(elements['#light-falloff-control'].hidden).toBe(true);
+      expect(elements['#light-automatic-control'].hidden).toBe(true);
       expect(changed).toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
   });
