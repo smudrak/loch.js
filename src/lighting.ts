@@ -1,37 +1,19 @@
-import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamera, PerspectiveCamera, PointLight, SpotLight, Vector3 } from 'three';
-import type { Object3D } from 'three';
-import { estimateLightIntensity } from './light-meter';
+import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamera, PerspectiveCamera, SpotLight, Vector3 } from 'three';
 
-export type LightingMode = 'static' | 'follow' | 'headlight' | 'lantern';
-export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight; lantern: PointLight };
-
-// Fixed source intensity; the falloff control adjusts distance attenuation separately.
-const LOCAL_LIGHT_INTENSITY = 10;
-const DEFAULT_FALLOFF = 1;
+export type LightingMode = 'static' | 'follow' | 'headlight';
+export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight };
 
 export function createHeadlight() {
-  // A fully soft cone with adjustable distance attenuation and no artificial cutoff.
-  const light = new SpotLight(0xffffff, LOCAL_LIGHT_INTENSITY, 0, Math.PI / 4, 1, DEFAULT_FALLOFF);
+  // A fully soft cone, with stable brightness regardless of model scale/distance.
+  const light = new SpotLight(0xffffff, 4, 0, Math.PI / 4, 1, 0);
   light.visible = false;
   return light;
 }
 
 export function setLightingMode(lights: SceneLights, mode: LightingMode) {
-  lights.directional.visible = lights.fill.visible = mode === 'static' || mode === 'follow';
+  lights.directional.visible = mode !== 'headlight';
+  lights.fill.visible = mode !== 'headlight';
   lights.headlight.visible = mode === 'headlight';
-  lights.lantern.visible = mode === 'lantern';
-}
-
-export function createLantern() {
-  // Match the headlight's intensity and falloff, shining in all directions.
-  const light = new PointLight(0xffffff, LOCAL_LIGHT_INTENSITY, 0, DEFAULT_FALLOFF);
-  light.visible = false;
-  return light;
-}
-
-export function updateLantern(light: PointLight, camera: Camera, distance: number) {
-  camera.getWorldPosition(light.position);
-  light.position.addScaledVector(camera.getWorldDirection(new Vector3()), MathUtils.clamp(distance, 0, 20));
 }
 
 export function updateHeadlight(light: SpotLight, camera: Camera, target: Vector3) {
@@ -67,58 +49,27 @@ export function setLightDirection(light: DirectionalLight, bearing: number, clin
   }
 }
 
-export function initializeLightControls(lights: SceneLights, getCamera: () => Camera, getTarget: () => Vector3, onChange: () => void, getGeometry: () => Object3D[] = () => []) {
+export function initializeLightControls(lights: SceneLights, getCamera: () => Camera, getTarget: () => Vector3, onChange: () => void) {
   const bearing = document.querySelector<HTMLInputElement>('#light-bearing')!;
   const clino = document.querySelector<HTMLInputElement>('#light-clino')!;
   const bearingValue = document.querySelector<HTMLOutputElement>('#light-bearing-value')!;
   const clinoValue = document.querySelector<HTMLOutputElement>('#light-clino-value')!;
   const mode = document.querySelector<HTMLSelectElement>('#light-mode')!;
-  const distance = document.querySelector<HTMLInputElement>('#light-distance')!;
-  const distanceValue = document.querySelector<HTMLOutputElement>('#light-distance-value')!;
-  const distanceControl = document.querySelector<HTMLElement>('#light-distance-control')!;
-  const falloff = document.querySelector<HTMLInputElement>('#light-falloff')!;
-  const falloffValue = document.querySelector<HTMLOutputElement>('#light-falloff-value')!;
-  const falloffControl = document.querySelector<HTMLElement>('#light-falloff-control')!;
-  const automatic = document.querySelector<HTMLInputElement>('#light-automatic')!;
-  const automaticControl = document.querySelector<HTMLElement>('#light-automatic-control')!;
   mode.value = 'static';
   bearing.value = bearing.defaultValue; clino.value = clino.defaultValue;
-  distance.value = distance.defaultValue;
-  falloff.value = falloff.defaultValue;
-  const falloffs = { headlight: falloff.valueAsNumber, lantern: falloff.valueAsNumber };
-  automatic.checked = false;
-  const automaticModes = { headlight: false, lantern: false };
   const angles = {
     static: { bearing: bearing.valueAsNumber, clino: clino.valueAsNumber },
     follow: { bearing: 0, clino: 0 },
   };
   function updateDirection() {
     if (mode.value === 'headlight') updateHeadlight(lights.headlight, getCamera(), getTarget());
-    else if (mode.value === 'lantern') updateLantern(lights.lantern, getCamera(), distance.valueAsNumber);
     else setLightDirection(lights.directional, bearing.valueAsNumber, clino.valueAsNumber, mode.value === 'follow' ? getCamera() : undefined, getTarget());
-    if (mode.value === 'headlight' || mode.value === 'lantern') {
-      const light = lights[mode.value];
-      light.intensity = automaticModes[mode.value]
-        ? estimateLightIntensity(light, getCamera(), getGeometry()) ?? LOCAL_LIGHT_INTENSITY : LOCAL_LIGHT_INTENSITY;
-    }
   }
   function update() {
     const azimuth = bearing.valueAsNumber, elevation = clino.valueAsNumber;
-    const directional = mode.value === 'static' || mode.value === 'follow';
-    if (directional) angles[mode.value as 'static' | 'follow'] = { bearing: azimuth, clino: elevation };
+    if (mode.value !== 'headlight') angles[mode.value as 'static' | 'follow'] = { bearing: azimuth, clino: elevation };
     bearingValue.value = `${azimuth}°`; clinoValue.value = `${elevation}°`;
-    bearing.disabled = clino.disabled = !directional;
-    distanceControl.hidden = mode.value !== 'lantern';
-    distanceValue.value = `${distance.valueAsNumber} m`;
-    falloffControl.hidden = directional;
-    automaticControl.hidden = directional;
-    if (mode.value === 'headlight' || mode.value === 'lantern') {
-      automaticModes[mode.value] = automatic.checked;
-      falloffs[mode.value] = falloff.valueAsNumber;
-    }
-    falloffValue.value = String(falloff.valueAsNumber);
-    lights.headlight.decay = falloffs.headlight;
-    lights.lantern.decay = falloffs.lantern;
+    bearing.disabled = clino.disabled = mode.value === 'headlight';
     setLightingMode(lights, mode.value as LightingMode);
     bearing.title = mode.value === 'follow'
       ? 'Offset from camera: 0° toward camera, 90° right, 180° behind, 270° left'
@@ -128,16 +79,10 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
     onChange();
   }
   bearing.addEventListener('input', update); clino.addEventListener('input', update);
-  distance.addEventListener('input', update);
-  falloff.addEventListener('input', update);
-  automatic.addEventListener('change', update);
   mode.addEventListener('change', () => {
-    if (mode.value === 'static' || mode.value === 'follow') {
+    if (mode.value !== 'headlight') {
       const saved = angles[mode.value as 'static' | 'follow'];
       bearing.value = String(saved.bearing); clino.value = String(saved.clino);
-    } else if (mode.value === 'headlight' || mode.value === 'lantern') {
-      falloff.value = String(falloffs[mode.value]);
-      automatic.checked = automaticModes[mode.value];
     }
     update();
   });

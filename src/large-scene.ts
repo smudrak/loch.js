@@ -38,13 +38,6 @@ export function wallPointMaterial(model?: Pick<LargeModel, 'minZ' | 'maxZ' | 'or
           pointLighting += max(dot(pointNormal, directionalLights[i].direction), 0.0) * directionalLights[i].color;
         }
         #endif
-        #if NUM_POINT_LIGHTS > 0
-        for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
-          IncidentLight point;
-          getPointLightInfo(pointLights[i], mvPosition.xyz, point);
-          pointLighting += max(dot(pointNormal, point.direction), 0.0) * point.color;
-        }
-        #endif
         #if NUM_SPOT_LIGHTS > 0
         for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
           IncidentLight spot;

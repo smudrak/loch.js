@@ -35,8 +35,6 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #8e
 .light-sliders input{grid-column:1/-1;width:100%;min-width:0;cursor:pointer}
 .light-sliders output{font-variant-numeric:tabular-nums}
 .light-sliders .light-mode{display:flex}
-.light-sliders .light-automatic{display:flex;align-items:center}
-.light-sliders .light-automatic input{width:auto;min-width:auto}
 .light-sliders input:disabled{opacity:.4;cursor:default}
 #menu-toggle{width:36px;height:34px;display:grid;place-items:center;padding:7px;margin-left:auto;flex-shrink:0}
 #walker-toggle,#animation-toggle,#autorotate-toggle{position:absolute;right:1rem;width:36px;height:34px;padding:4px;display:grid;place-items:center}
