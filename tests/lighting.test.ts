@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DirectionalLight, HemisphereLight, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
-import { createHeadlight, lightDirection, setLightDirection, setLightingMode, updateHeadlight } from '../src/lighting';
+import { createHeadlight, createLantern, lightDirection, setLightDirection, setLightingMode, updateHeadlight, updateLantern } from '../src/lighting';
 
 describe('headlight', () => {
   it('replaces directional/fill lighting only in headlight mode and restores their intensities', () => {
-    const lights = { directional: new DirectionalLight(0xffffff, 2), fill: new HemisphereLight(0xffffff, 0x111111, 2.1), headlight: createHeadlight() };
+    const lights = { directional: new DirectionalLight(0xffffff, 2), fill: new HemisphereLight(0xffffff, 0x111111, 2.1), headlight: createHeadlight(), lantern: createLantern() };
     setLightingMode(lights, 'headlight');
     expect(lights.headlight.visible).toBe(true);
     expect(lights.directional.visible).toBe(false);
@@ -12,9 +12,15 @@ describe('headlight', () => {
     expect(lights.headlight.penumbra).toBe(1);
     expect(lights.headlight.decay).toBe(0);
     expect(lights.headlight.intensity).toBe(4);
+    expect(lights.lantern.visible).toBe(false);
+    setLightingMode(lights, 'lantern');
+    expect(lights.lantern.visible).toBe(true); expect(lights.headlight.visible).toBe(false);
+    expect(lights.directional.visible).toBe(false); expect(lights.fill.visible).toBe(false);
+    expect(lights.lantern.intensity).toBe(lights.headlight.intensity); expect(lights.lantern.decay).toBe(0);
     for (const mode of ['static', 'follow'] as const) {
       setLightingMode(lights, mode);
       expect(lights.headlight.visible).toBe(false);
+      expect(lights.lantern.visible).toBe(false);
       expect(lights.directional.visible).toBe(true);
       expect(lights.fill.visible).toBe(true);
       expect(lights.directional.intensity).toBe(2);
@@ -39,6 +45,21 @@ describe('headlight', () => {
     updateHeadlight(light, camera, target);
     expect(light.position.distanceTo(camera.position)).toBeLessThan(1e-8);
     expect(light.target.position.clone().sub(light.position).distanceTo(camera.getWorldDirection(new Vector3()))).toBeLessThan(1e-8);
+  });
+});
+
+describe('lantern position', () => {
+  it.each([new PerspectiveCamera(), new OrthographicCamera()])('tracks camera position and orientation at a fixed distance independent of zoom (%s)', camera => {
+    const light = createLantern();
+    camera.up.set(0, 0, 1); camera.position.set(12, -30, 8); camera.lookAt(50, 20, -40);
+    const position = camera.position.clone(), rotation = camera.quaternion.clone();
+    for (const zoom of [1, 3]) for (const distance of [0, 4, 20]) {
+      camera.zoom = zoom; camera.updateProjectionMatrix(); updateLantern(light, camera, distance);
+      expect(light.position.distanceTo(position.clone().addScaledVector(camera.getWorldDirection(new Vector3()), distance))).toBeLessThan(1e-8);
+    }
+    expect(camera.position.distanceTo(position)).toBe(0); expect(camera.quaternion.angleTo(rotation)).toBeLessThan(1e-7);
+    camera.position.addScalar(4); camera.rotateY(.6); updateLantern(light, camera, 4);
+    expect(light.position.distanceTo(camera.position.clone().addScaledVector(camera.getWorldDirection(new Vector3()), 4))).toBeLessThan(1e-8);
   });
 });
 

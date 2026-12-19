@@ -1,20 +1,31 @@
-import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamera, PerspectiveCamera, SpotLight, Vector3 } from 'three';
+import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamera, PerspectiveCamera, PointLight, SpotLight, Vector3 } from 'three';
 
-export type LightingMode = 'static' | 'follow' | 'headlight';
-export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight };
-const DEFAULT_HEADLIGHT_INTENSITY = 4;
+export type LightingMode = 'static' | 'follow' | 'headlight' | 'lantern';
+export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight; lantern: PointLight };
+const DEFAULT_LOCAL_INTENSITY = 4;
 
 export function createHeadlight() {
   // A fully soft cone, with no distance falloff by default.
-  const light = new SpotLight(0xffffff, DEFAULT_HEADLIGHT_INTENSITY, 0, Math.PI / 4, 1, 0);
+  const light = new SpotLight(0xffffff, DEFAULT_LOCAL_INTENSITY, 0, Math.PI / 4, 1, 0);
   light.visible = false;
   return light;
 }
 
 export function setLightingMode(lights: SceneLights, mode: LightingMode) {
-  lights.directional.visible = mode !== 'headlight';
-  lights.fill.visible = mode !== 'headlight';
+  lights.directional.visible = lights.fill.visible = mode === 'static' || mode === 'follow';
   lights.headlight.visible = mode === 'headlight';
+  lights.lantern.visible = mode === 'lantern';
+}
+
+export function createLantern() {
+  const light = new PointLight(0xffffff, DEFAULT_LOCAL_INTENSITY, 0, 0);
+  light.visible = false;
+  return light;
+}
+
+export function updateLantern(light: PointLight, camera: Camera, distance: number) {
+  camera.getWorldPosition(light.position);
+  light.position.addScaledVector(camera.getWorldDirection(new Vector3()), MathUtils.clamp(distance, 0, 20));
 }
 
 export function updateHeadlight(light: SpotLight, camera: Camera, target: Vector3) {
@@ -62,31 +73,39 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
   const intensity = document.querySelector<HTMLInputElement>('#light-intensity')!;
   const intensityValue = document.querySelector<HTMLOutputElement>('#light-intensity-value')!;
   const intensityControl = document.querySelector<HTMLElement>('#light-intensity-control')!;
+  const distance = document.querySelector<HTMLInputElement>('#light-distance')!;
+  const distanceValue = document.querySelector<HTMLOutputElement>('#light-distance-value')!;
+  const distanceControl = document.querySelector<HTMLElement>('#light-distance-control')!;
   mode.value = 'static';
   bearing.value = bearing.defaultValue; clino.value = clino.defaultValue;
   falloff.value = falloff.defaultValue;
   intensity.value = intensity.defaultValue;
+  distance.value = distance.defaultValue;
   const angles = {
     static: { bearing: bearing.valueAsNumber, clino: clino.valueAsNumber },
     follow: { bearing: 0, clino: 0 },
   };
   function updateDirection() {
     if (mode.value === 'headlight') updateHeadlight(lights.headlight, getCamera(), getTarget());
+    else if (mode.value === 'lantern') updateLantern(lights.lantern, getCamera(), distance.valueAsNumber);
     else setLightDirection(lights.directional, bearing.valueAsNumber, clino.valueAsNumber, mode.value === 'follow' ? getCamera() : undefined, getTarget());
   }
   function update() {
     const azimuth = bearing.valueAsNumber, elevation = clino.valueAsNumber;
-    if (mode.value !== 'headlight') angles[mode.value as 'static' | 'follow'] = { bearing: azimuth, clino: elevation };
+    const directional = mode.value === 'static' || mode.value === 'follow';
+    if (directional) angles[mode.value as 'static' | 'follow'] = { bearing: azimuth, clino: elevation };
     bearingValue.value = `${azimuth}°`; clinoValue.value = `${elevation}°`;
-    bearing.disabled = clino.disabled = mode.value === 'headlight';
-    falloffControl.hidden = mode.value !== 'headlight';
+    bearing.disabled = clino.disabled = !directional;
+    falloffControl.hidden = directional;
     falloffValue.value = String(falloff.valueAsNumber);
-    lights.headlight.decay = falloff.valueAsNumber;
-    intensityControl.hidden = mode.value !== 'headlight';
+    lights.headlight.decay = lights.lantern.decay = falloff.valueAsNumber;
+    intensityControl.hidden = directional;
     const multiplier = 10 ** (intensity.valueAsNumber / 100);
     intensityValue.value = `${Number(multiplier.toFixed(2))}×`;
     intensity.setAttribute('aria-valuetext', `${intensityValue.value} default`);
-    lights.headlight.intensity = DEFAULT_HEADLIGHT_INTENSITY * multiplier;
+    lights.headlight.intensity = lights.lantern.intensity = DEFAULT_LOCAL_INTENSITY * multiplier;
+    distanceControl.hidden = mode.value !== 'lantern';
+    distanceValue.value = `${distance.valueAsNumber} m`;
     setLightingMode(lights, mode.value as LightingMode);
     bearing.title = mode.value === 'follow'
       ? 'Offset from camera: 0° toward camera, 90° right, 180° behind, 270° left'
@@ -98,8 +117,9 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
   bearing.addEventListener('input', update); clino.addEventListener('input', update);
   falloff.addEventListener('input', update);
   intensity.addEventListener('input', update);
+  distance.addEventListener('input', update);
   mode.addEventListener('change', () => {
-    if (mode.value !== 'headlight') {
+    if (mode.value === 'static' || mode.value === 'follow') {
       const saved = angles[mode.value as 'static' | 'follow'];
       bearing.value = String(saved.bearing); clino.value = String(saved.clino);
     }
