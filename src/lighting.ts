@@ -2,10 +2,11 @@ import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamer
 
 export type LightingMode = 'static' | 'follow' | 'headlight';
 export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight };
+const DEFAULT_HEADLIGHT_INTENSITY = 4;
 
 export function createHeadlight() {
   // A fully soft cone, with no distance falloff by default.
-  const light = new SpotLight(0xffffff, 4, 0, Math.PI / 4, 1, 0);
+  const light = new SpotLight(0xffffff, DEFAULT_HEADLIGHT_INTENSITY, 0, Math.PI / 4, 1, 0);
   light.visible = false;
   return light;
 }
@@ -58,9 +59,13 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
   const falloff = document.querySelector<HTMLInputElement>('#light-falloff')!;
   const falloffValue = document.querySelector<HTMLOutputElement>('#light-falloff-value')!;
   const falloffControl = document.querySelector<HTMLElement>('#light-falloff-control')!;
+  const intensity = document.querySelector<HTMLInputElement>('#light-intensity')!;
+  const intensityValue = document.querySelector<HTMLOutputElement>('#light-intensity-value')!;
+  const intensityControl = document.querySelector<HTMLElement>('#light-intensity-control')!;
   mode.value = 'static';
   bearing.value = bearing.defaultValue; clino.value = clino.defaultValue;
   falloff.value = falloff.defaultValue;
+  intensity.value = intensity.defaultValue;
   const angles = {
     static: { bearing: bearing.valueAsNumber, clino: clino.valueAsNumber },
     follow: { bearing: 0, clino: 0 },
@@ -77,6 +82,11 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
     falloffControl.hidden = mode.value !== 'headlight';
     falloffValue.value = String(falloff.valueAsNumber);
     lights.headlight.decay = falloff.valueAsNumber;
+    intensityControl.hidden = mode.value !== 'headlight';
+    const multiplier = 10 ** (intensity.valueAsNumber / 100);
+    intensityValue.value = `${Number(multiplier.toFixed(2))}×`;
+    intensity.setAttribute('aria-valuetext', `${intensityValue.value} default`);
+    lights.headlight.intensity = DEFAULT_HEADLIGHT_INTENSITY * multiplier;
     setLightingMode(lights, mode.value as LightingMode);
     bearing.title = mode.value === 'follow'
       ? 'Offset from camera: 0° toward camera, 90° right, 180° behind, 270° left'
@@ -87,6 +97,7 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
   }
   bearing.addEventListener('input', update); clino.addEventListener('input', update);
   falloff.addEventListener('input', update);
+  intensity.addEventListener('input', update);
   mode.addEventListener('change', () => {
     if (mode.value !== 'headlight') {
       const saved = angles[mode.value as 'static' | 'follow'];
