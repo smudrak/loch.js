@@ -1,12 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DirectionalLight, HemisphereLight, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
-import { createHeadlight, lightDirection, setLightDirection, setLightingMode, updateHeadlight } from '../src/lighting';
+import { createHeadlight, createLantern, initializeLightControls, lightDirection, setLightDirection, setLightingMode, updateHeadlight, updateLantern } from '../src/lighting';
 
 describe('headlight', () => {
   it('replaces directional/fill lighting only in headlight mode and restores their intensities', () => {
-    const lights = { directional: new DirectionalLight(0xffffff, 2), fill: new HemisphereLight(0xffffff, 0x111111, 2.1), headlight: createHeadlight() };
+    const lights = { directional: new DirectionalLight(0xffffff, 2), fill: new HemisphereLight(0xffffff, 0x111111, 2.1), headlight: createHeadlight(), lantern: createLantern() };
     setLightingMode(lights, 'headlight');
     expect(lights.headlight.visible).toBe(true);
+    expect(lights.lantern.visible).toBe(false);
     expect(lights.directional.visible).toBe(false);
     expect(lights.fill.visible).toBe(false);
     expect(lights.headlight.penumbra).toBe(1);
@@ -14,6 +15,7 @@ describe('headlight', () => {
     for (const mode of ['static', 'follow'] as const) {
       setLightingMode(lights, mode);
       expect(lights.headlight.visible).toBe(false);
+      expect(lights.lantern.visible).toBe(false);
       expect(lights.directional.visible).toBe(true);
       expect(lights.fill.visible).toBe(true);
       expect(lights.directional.intensity).toBe(2);
@@ -37,6 +39,62 @@ describe('headlight', () => {
     updateHeadlight(light, camera, target);
     expect(light.position.distanceTo(camera.position)).toBeLessThan(1e-8);
     expect(light.target.position.clone().sub(light.position).distanceTo(camera.getWorldDirection(new Vector3()))).toBeLessThan(1e-8);
+  });
+});
+
+describe('lantern', () => {
+  it.each([new PerspectiveCamera(45, 1), new OrthographicCamera(-10, 10, 10, -10)])('places a point light ahead of the camera in metres, independent of zoom (%s)', camera => {
+    const lights = { directional: new DirectionalLight(), fill: new HemisphereLight(), headlight: createHeadlight(), lantern: createLantern() };
+    setLightingMode(lights, 'lantern');
+    expect(lights.lantern.isPointLight).toBe(true);
+    expect(lights.lantern.visible).toBe(true);
+    expect([lights.directional, lights.fill, lights.headlight].every(light => !light.visible)).toBe(true);
+    camera.up.set(0, 0, 1); camera.position.set(12, -30, 8); camera.lookAt(50, 20, -40);
+    const position = camera.position.clone(), orientation = camera.quaternion.clone();
+    for (const zoom of [1, 3]) for (const distance of [0, 2, 20]) {
+      camera.zoom = zoom; camera.updateProjectionMatrix();
+      updateLantern(lights.lantern, camera, distance);
+      const expected = camera.position.clone().addScaledVector(camera.getWorldDirection(new Vector3()), distance);
+      expect(lights.lantern.position.distanceTo(expected)).toBeLessThan(1e-8);
+    }
+    expect(camera.position.distanceTo(position)).toBe(0);
+    expect(camera.quaternion.angleTo(orientation)).toBeLessThan(1e-7);
+    camera.position.addScalar(4); camera.rotateY(.6);
+    updateLantern(lights.lantern, camera, 10);
+    expect(lights.lantern.position.distanceTo(camera.position.clone().addScaledVector(camera.getWorldDirection(new Vector3()), 10))).toBeLessThan(1e-8);
+    setLightingMode(lights, 'headlight');
+    expect(lights.lantern.visible).toBe(false); expect(lights.headlight.visible).toBe(true);
+  });
+
+  it('shows the distance control only for lantern and preserves distance and directional angles when switching modes', () => {
+    function control(value = '') {
+      const element = Object.assign(new EventTarget(), { value, defaultValue: value, disabled: false, hidden: false });
+      return Object.defineProperty(element, 'valueAsNumber', { get: () => Number(element.value) });
+    }
+    const elements = Object.fromEntries(Object.entries({ 'light-mode': 'static', 'light-bearing': '27', 'light-clino': '53',
+      'light-distance': '2', 'light-bearing-value': '', 'light-clino-value': '', 'light-distance-value': '', 'light-distance-control': '' })
+      .map(([id, value]) => [`#${id}`, control(value)]));
+    vi.stubGlobal('document', { querySelector: (id: string) => elements[id] });
+    try {
+      const lights = { directional: new DirectionalLight(), fill: new HemisphereLight(), headlight: createHeadlight(), lantern: createLantern() };
+      const camera = new PerspectiveCamera(), changed = vi.fn();
+      const controls = initializeLightControls(lights, () => camera, () => new Vector3(), changed);
+      const mode = elements['#light-mode'], distance = elements['#light-distance'];
+      const select = (value: string) => { mode.value = value; mode.dispatchEvent(new Event('change')); };
+      expect(elements['#light-distance-control'].hidden).toBe(true);
+      select('follow'); expect(elements['#light-bearing'].value).toBe('0');
+      select('lantern'); expect(elements['#light-distance-control'].hidden).toBe(false);
+      expect(elements['#light-bearing'].disabled).toBe(true);
+      distance.value = '12.5'; distance.dispatchEvent(new Event('input'));
+      expect(elements['#light-distance-value'].value).toBe('12.5 m');
+      expect(lights.lantern.position.z).toBeCloseTo(-12.5);
+      camera.position.z = 8; controls.updateCamera(); expect(lights.lantern.position.z).toBeCloseTo(-4.5);
+      select('static'); expect(elements['#light-bearing'].value).toBe('27'); expect(elements['#light-clino'].value).toBe('53');
+      expect(elements['#light-bearing'].disabled).toBe(false);
+      select('headlight'); select('lantern'); expect(distance.value).toBe('12.5');
+      select('follow'); expect(elements['#light-bearing'].value).toBe('0'); expect(elements['#light-clino'].value).toBe('0');
+      expect(changed).toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 });
 

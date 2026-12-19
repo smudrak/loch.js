@@ -4,7 +4,7 @@ import { createCameraControls, focusModelPoint, resizeCamera, setCameraView, set
 import { exceptionMessage, showLoadError, type LoadContext } from './errors';
 import { parseLox, type Model, type Point } from './lox';
 import { initializeMenus } from './menus';
-import { createHeadlight, initializeLightControls } from './lighting';
+import { createHeadlight, createLantern, initializeLightControls } from './lighting';
 import { WalkerControls } from './walker';
 import { pickModelPoint, pickingLineThreshold } from './model-picking';
 import { initializeFocusGesture } from './focus-gesture';
@@ -52,6 +52,7 @@ const controls = createCameraControls(camera, canvas);
 const fillLight = new THREE.HemisphereLight(0xcfe9ff, 0x213847, 2.1); scene.add(fillLight);
 const light = new THREE.DirectionalLight(0xffffff, 2); scene.add(light, light.target);
 const headlight = createHeadlight(); scene.add(headlight, headlight.target);
+const lantern = createLantern(); scene.add(lantern);
 const walls = new THREE.Group(), lines = new THREE.Group(); scene.add(walls, lines);
 const surfaceGroup = new THREE.Group(); scene.add(surfaceGroup);
 const presentationGuides = new PresentationGuides(); scene.add(presentationGuides.group);
@@ -112,7 +113,7 @@ function reportLoadError(error: unknown, context: LoadContext) {
   preparation?.dispose(); preparation = undefined;
   showLoadError(status, error, context);
 }
-const lighting = initializeLightControls({ directional: light, fill: fillLight, headlight }, () => camera, () => controls.target, invalidateView);
+const lighting = initializeLightControls({ directional: light, fill: fillLight, headlight, lantern }, () => camera, () => controls.target, invalidateView);
 const surfaceScene = new SurfaceScene(surfaceGroup, invalidateView, error => reportLoadError(error, {
   phase: 'Loading surface image', ...(largeModel ? { file: largeModel.file } : { source: 'LOX surface image' }),
 }));
