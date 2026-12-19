@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import type { MeshData, Model, Point } from './lox';
-import { wallMaterial } from './wall-material';
-import { wallPointMaterial } from './large-scene';
 
 export function parseMeshFile(buffer: ArrayBuffer, format: 'stl' | 'ply'): Model {
   let geometry: THREE.BufferGeometry | undefined;
@@ -50,28 +48,4 @@ export function parseMeshFile(buffer: ArrayBuffer, format: 'stl' | 'ply'): Model
   } catch (error) {
     throw new Error(`Cannot parse ${format.toUpperCase()} mesh: ${error instanceof Error ? error.message : String(error)}`);
   } finally { geometry?.dispose(); }
-}
-
-/** Retain typed geometry and source normals rather than allocating per-face JS objects. */
-export function importedMeshObject(source: MeshData, origin: THREE.Vector3, range: Pick<Model, 'minZ' | 'maxZ'>) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(source.positions.slice(), 3));
-  geometry.translate(-origin.x, -origin.y, -origin.z);
-  if (source.indices) geometry.setIndex(new THREE.BufferAttribute(source.indices, 1));
-  const hasNormals = Boolean(source.normals?.some(value => value !== 0));
-  if (hasNormals) geometry.setAttribute('normal', new THREE.BufferAttribute(source.normals!, 3));
-  else if (!source.points) geometry.computeVertexNormals();
-  if (source.colors) geometry.setAttribute('color', new THREE.BufferAttribute(source.colors, 3));
-  const altitude = source.colors ? undefined : { ...range, origin: origin.toArray() };
-  if (source.points) {
-    if (!hasNormals) {
-      const normals = new Float32Array(source.positions.length);
-      for (let i = 2; i < normals.length; i += 3) normals[i] = 1;
-      geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    }
-    const material = hasNormals ? wallPointMaterial(altitude, Boolean(source.colors))
-      : wallMaterial(new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: Boolean(source.colors) }), altitude, true);
-    return new THREE.Points(geometry, material);
-  }
-  return new THREE.Mesh(geometry, wallMaterial(new THREE.MeshStandardMaterial({ vertexColors: Boolean(source.colors), side: THREE.DoubleSide, roughness: .85, metalness: 0 }), altitude));
 }

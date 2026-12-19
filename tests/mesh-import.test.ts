@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { Mesh, Points, Vector3 } from 'three';
-import { importedMeshObject } from '../src/mesh-import';
+import { importedMeshObject } from '../src/mesh-scene';
 import { modelFileFormat, parseModelFile } from '../src/model-file';
 import { displayProjectTitle } from '../src/lox-title';
 import { imageFilename } from '../src/save-image';

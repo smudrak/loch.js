@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import type { LargeScene } from './large-scene';
 import type { ViewCamera } from './camera';
+
+type PreparedObject = THREE.Mesh | THREE.Points;
+type PreparationScene = { geometryBatches(): PreparedObject[]; hide(): void; uploadObjects(camera: THREE.Camera, full: boolean): PreparedObject[]; update(camera: THREE.Camera, full: boolean): void };
 
 /** Yield between bounded CPU/GPU uploads; retain the normal full-detail draw. */
 export class WallPreparation {
@@ -8,7 +10,7 @@ export class WallPreparation {
   progress: number | null = 0;
   complete = false;
   private stage: 'geometry' | 'compile' | 'upload' | 'render' | 'gpu' | 'done' = 'geometry';
-  private meshes: THREE.Mesh[];
+  private meshes: PreparedObject[];
   private objects: (THREE.Mesh | THREE.Points)[] = [];
   private next = 0;
   private compiling = false;
@@ -18,7 +20,8 @@ export class WallPreparation {
   private fence?: WebGLSync;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: ViewCamera,
-    private largeScene: LargeScene, private full: boolean) {
+    private largeScene: PreparationScene, private full: boolean, private subject: 'walls' | 'mesh' = 'walls') {
+    if (subject === 'mesh') this.phase = 'Preparing GPU resources';
     this.meshes = largeScene.geometryBatches();
     largeScene.hide();
   }
@@ -34,7 +37,7 @@ export class WallPreparation {
       }
       this.progress = this.meshes.length ? this.next / this.meshes.length : 1;
       if (this.next === this.meshes.length) {
-        this.stage = 'compile'; this.phase = 'Compiling wall shaders'; this.progress = null;
+        this.stage = 'compile'; this.phase = this.subject === 'walls' ? 'Compiling wall shaders' : 'Compiling mesh shaders'; this.progress = null;
       }
     } else if (this.stage === 'compile') {
       if (!this.compiling) {
@@ -51,7 +54,7 @@ export class WallPreparation {
       }
       this.progress = this.objects.length ? this.next / this.objects.length : 1;
       if (this.next === this.objects.length) {
-        this.stage = 'render'; this.phase = 'Rendering walls'; this.progress = null;
+        this.stage = 'render'; this.phase = this.subject === 'walls' ? 'Rendering walls' : 'Rendering model'; this.progress = null;
       }
     } else if (this.stage === 'render') {
       this.largeScene.update(this.camera, this.full);

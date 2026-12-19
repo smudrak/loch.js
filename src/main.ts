@@ -31,7 +31,8 @@ import { capturePresentationCamera, presentationCamera, type PresentationPose } 
 import { applySceneSettings, snapshotPresentationControls } from './presentation-scene';
 import { PresentationGuides } from './presentation-guides';
 import { readPresentationXml } from './presentation-file';
-import { importedMeshObject } from './mesh-import';
+import { importedMeshObject, ImportedMeshScene } from './mesh-scene';
+import type { MeshProgress } from './mesh-load';
 import './style.css';
 
 initializeAbout();
@@ -71,7 +72,17 @@ let lastViewChange = performance.now();
 let progressiveView: ProgressiveView | undefined;
 let preparationPending = false;
 let preparation: WallPreparation | undefined;
+let meshLoad: { file: File; worker?: Worker; scene?: ImportedMeshScene; preparation?: WallPreparation; summary?: string; phase: string } | undefined;
 let collapseAfterRender = false;
+function showMeshProgress(progress: MeshProgress) {
+  if (!meshLoad) return;
+  meshLoad.phase = progress.phase;
+  setStatusText(status, `${meshLoad.file.name} · ${progress.phase}${progress.fraction === null ? '…' : ` · ${Math.round(progress.fraction * 100)}%`}`);
+  setStatusProgress(status, progress.fraction);
+}
+function stopMeshLoad() {
+  meshLoad?.worker?.terminate(); meshLoad?.preparation?.dispose(); meshLoad?.scene?.update(); meshLoad = undefined;
+}
 function reportPreparation() {
   if (!largeModel) return;
   const phase = preparation?.phase ?? 'Preparing geometry';
@@ -83,12 +94,17 @@ function invalidateView() {
   sceneDirty = true; viewRefined = false; lastViewChange = performance.now();
   progressiveView?.dispose(); progressiveView = undefined;
   preparation?.dispose(); preparation = undefined;
+  if (meshLoad) {
+    meshLoad.preparation?.dispose(); meshLoad.preparation = undefined;
+    return;
+  }
   if (!largeWorker && !loadingError) {
     if (preparationPending && largeModel && walls.visible) reportPreparation();
     else { setStatusProgress(status); updateLargeStatus(); }
   }
 }
 function reportLoadError(error: unknown, context: LoadContext) {
+  stopMeshLoad();
   loadingError = true; preparationPending = false;
   collapseAfterRender = false;
   preparation?.dispose(); preparation = undefined;
@@ -122,7 +138,7 @@ function setWalker(enabled: boolean) {
 walkerCheckbox.addEventListener('change', () => setWalker(walkerCheckbox.checked));
 walkerButton.addEventListener('click', () => setWalker(!walker.enabled));
 initializeFocusGesture(canvas, (x, y) => {
-  if (largeWorker || loadingError) return;
+  if (largeWorker || meshLoad || loadingError) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const pointer = new THREE.Vector2((x - rect.left) / rect.width * 2 - 1,
@@ -199,7 +215,7 @@ const menus = initializeMenus(view => {
 let exportRendering = false;
 const presentation = initializePresentation({
   capture: () => capturePresentationCamera(camera, controls.target, activeOrigin), walker: () => walker.enabled,
-  canPlay: () => !activeBox.isEmpty() && !largeWorker && !loadingLargeWalls && !preparationPending && !exportRendering,
+  canPlay: () => !activeBox.isEmpty() && !largeWorker && !meshLoad && !loadingLargeWalls && !preparationPending && !exportRendering,
   apply(pose: PresentationPose) {
     camera = presentationCamera(pose, activeOrigin, canvas.clientWidth / canvas.clientHeight, camera);
     controls.object = camera; controls.target.set(...pose.center).sub(activeOrigin);
@@ -354,8 +370,9 @@ function draw(model: Model, label: string) {
   applyWallCulling();
   applyWallAppearance();
   const imported = model.meshes?.[0];
-  setStatusText(status, imported ? `${label} · ${imported.positions.length / 3} vertices · ${imported.points ? 'point cloud' : `${(imported.indices?.length ?? imported.positions.length / 3) / 3} triangles`}`
-    : `${label} · ${model.scraps.length} scraps · ${model.shots.length} centerline segments`);
+  const summary = imported ? `${label} · ${imported.positions.length / 3} vertices · ${imported.points ? 'point cloud' : `${(imported.indices?.length ?? imported.positions.length / 3) / 3} triangles`}`
+    : `${label} · ${model.scraps.length} scraps · ${model.shots.length} centerline segments`;
+  if (meshLoad) meshLoad.summary = summary; else setStatusText(status, summary);
   setCameraView(camera, controls, activeBox, 'fit');
 }
 async function loadFile(file: File) {
@@ -373,12 +390,15 @@ async function loadFile(file: File) {
   collapseAfterRender = false;
   menus.expand();
   largeWorker?.terminate(); largeWorker = undefined;
+  stopMeshLoad();
   loadingLargeWalls = false; loadingError = false; preparationPending = false;
   surfaceScene.clear();
   invalidateView();
   setStatusText(status, `Opening ${file.name}…`); setStatusProgress(status, 0);
   let phase = 'Reading file';
   try {
+    const format = modelFileFormat(file.name);
+    if (format === 'stl' || format === 'ply') { loadMeshFile(file, format, id); return; }
     if (modelFileFormat(file.name) === 'lox' && file.size > 32 * 1024 * 1024) { loadLargeFile(file, id); return; }
     const buffer = await file.arrayBuffer();
     if (id !== loadId) return;
@@ -389,6 +409,30 @@ async function loadFile(file: File) {
     collapseAfterRender = true;
   }
   catch (e) { if (id === loadId) reportLoadError(e, { phase, file }); }
+}
+
+function loadMeshFile(file: File, format: 'stl' | 'ply', id: number) {
+  const worker = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' });
+  const load = { file, worker, phase: 'Reading file' } as NonNullable<typeof meshLoad>;
+  meshLoad = load; showMeshProgress({ phase: load.phase, fraction: 0 });
+  const fail = (error: unknown) => {
+    worker.terminate();
+    if (id === loadId && meshLoad === load) reportLoadError(error, { phase: load.phase, file });
+  };
+  worker.onerror = event => { event.preventDefault(); fail(new Error(event.message || 'Mesh loading worker failed')); };
+  worker.onmessage = (event: MessageEvent<MeshProgress & { type: string; model: Model; error: { name: string; message: string; stack?: string; code?: number } }>) => {
+    if (id !== loadId || meshLoad !== load) return;
+    try {
+      if (event.data.type === 'progress') showMeshProgress(event.data);
+      else if (event.data.type === 'done') {
+        worker.terminate(); load.worker = undefined;
+        draw(event.data.model, file.name);
+        load.scene = new ImportedMeshScene(walls); load.scene.hide();
+        showMeshProgress({ phase: 'Preparing GPU resources', fraction: null });
+      } else if (event.data.type === 'error') fail(Object.assign(new Error(event.data.error.message), event.data.error));
+    } catch (error) { fail(error); }
+  };
+  worker.postMessage({ file, format });
 }
 
 function loadLargeFile(file: File, id: number) {
@@ -467,7 +511,7 @@ function updateLargeStatus() {
   setStatusText(status, `${name} · ${model.scraps} scraps · ${model.triangles.toLocaleString()} triangles · ${detail.value === 'full' ? 'full detail' : viewRefined ? 'automatic detail · stationary view complete' : 'automatic detail (moving preview)'}`);
 }
 function finishFileLoading() {
-  if (!collapseAfterRender || loadingError || largeWorker || surfaceScene.loading || (preparationPending && walls.visible)) return;
+  if (!collapseAfterRender || loadingError || largeWorker || meshLoad || surfaceScene.loading || (preparationPending && walls.visible)) return;
   collapseAfterRender = false;
   setStatusProgress(status);
   menus.collapse();
@@ -487,20 +531,42 @@ const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if
 new ResizeObserver(resize).observe(canvas); resize();
 function frame(time = performance.now()) {
   requestAnimationFrame(frame);
-  saveImageButton.disabled = imageExport.busy || activeBox.isEmpty() || Boolean(largeWorker)
+  saveImageButton.disabled = imageExport.busy || activeBox.isEmpty() || Boolean(largeWorker) || Boolean(meshLoad)
     || loadingLargeWalls || preparationPending || surfaceScene.loading;
   saveAnimationButton.disabled = saveImageButton.disabled;
   presentation.refresh();
   autorotate.refreshButton();
   if (exportRendering) return;
-  const suspended = Boolean(imageSize.dialog.open || document.querySelector<HTMLDialogElement>('#presentation-edit-dialog')!.open || largeWorker || (preparationPending && walls.visible) || document.hidden);
+  const suspended = Boolean(imageSize.dialog.open || document.querySelector<HTMLDialogElement>('#presentation-edit-dialog')!.open || largeWorker || meshLoad || (preparationPending && walls.visible) || document.hidden);
   if (presentation.player.playing) presentation.player.update(time, suspended);
   else autorotate.update(time, suspended);
-  if (presentationGuides.update(presentation.timeline(), activeOrigin, !presentation.player.playing && !largeWorker && !loadingLargeWalls && !activeBox.isEmpty())) invalidateView();
+  if (presentationGuides.update(presentation.timeline(), activeOrigin, !presentation.player.playing && !largeWorker && !meshLoad && !loadingLargeWalls && !activeBox.isEmpty())) invalidateView();
   if (sceneDirty) {
     updateSceneBackground();
     indicators.update();
     centreline.updateLabels(camera, canvas.clientWidth, canvas.clientHeight, undefined, backgroundCheckbox.checked, presentationGuides.group.visible ? presentationGuides.labels : []);
+  }
+  if (meshLoad?.scene && !loadingError) {
+    const load = meshLoad;
+    try {
+      if (!load.preparation) {
+        lighting.updateCamera();
+        load.preparation = new WallPreparation(renderer, scene, camera, load.scene!, true, 'mesh');
+        showMeshProgress({ phase: load.preparation.phase, fraction: load.preparation.progress });
+        renderer.render(scene, camera);
+      } else {
+        load.preparation.step();
+        showMeshProgress({ phase: load.preparation.phase, fraction: load.preparation.progress });
+        if (load.preparation.complete) {
+          const summary = load.summary!;
+          stopMeshLoad(); setStatusText(status, summary); setStatusProgress(status);
+          collapseAfterRender = true; invalidateView();
+          return;
+        }
+      }
+      sceneDirty = false;
+    } catch (error) { reportLoadError(error, { phase: load.phase, file: load.file }); }
+    return;
   }
   if (preparationPending && !largeWorker && largeScene && largeModel && walls.visible && !loadingError) {
     try {
@@ -534,7 +600,7 @@ function frame(time = performance.now()) {
     finishFileLoading();
     return;
   }
-  if (largeWorker || !largeScene || !largeModel || !walls.visible || detail.value === 'full' || loadingError
+  if (meshLoad || largeWorker || !largeScene || !largeModel || !walls.visible || detail.value === 'full' || loadingError
     || viewRefined || performance.now() - lastViewChange < 500) return;
   try {
     progressiveView ??= new ProgressiveView(renderer, scene, camera, largeScene, surfaceGroup);
