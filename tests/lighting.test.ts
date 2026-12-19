@@ -11,7 +11,8 @@ describe('headlight', () => {
     expect(lights.directional.visible).toBe(false);
     expect(lights.fill.visible).toBe(false);
     expect(lights.headlight.penumbra).toBe(1);
-    expect(lights.headlight.decay).toBe(0);
+    expect(lights.headlight.decay).toBe(2);
+    expect(lights.headlight.distance).toBe(0);
     for (const mode of ['static', 'follow'] as const) {
       setLightingMode(lights, mode);
       expect(lights.headlight.visible).toBe(false);
@@ -47,6 +48,9 @@ describe('lantern', () => {
     const lights = { directional: new DirectionalLight(), fill: new HemisphereLight(), headlight: createHeadlight(), lantern: createLantern() };
     setLightingMode(lights, 'lantern');
     expect(lights.lantern.isPointLight).toBe(true);
+    expect(lights.lantern.decay).toBe(2);
+    expect(lights.lantern.distance).toBe(0);
+    expect(lights.lantern.intensity).toBe(lights.headlight.intensity);
     expect(lights.lantern.visible).toBe(true);
     expect([lights.directional, lights.fill, lights.headlight].every(light => !light.visible)).toBe(true);
     camera.up.set(0, 0, 1); camera.position.set(12, -30, 8); camera.lookAt(50, 20, -40);

@@ -3,9 +3,12 @@ import { Camera, DirectionalLight, HemisphereLight, MathUtils, OrthographicCamer
 export type LightingMode = 'static' | 'follow' | 'headlight' | 'lantern';
 export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight; lantern: PointLight };
 
+// 100 cd gives the previous on-axis illumination at 5 m, with inverse-square falloff.
+const LOCAL_LIGHT_INTENSITY = 100;
+
 export function createHeadlight() {
-  // A fully soft cone, with stable brightness regardless of model scale/distance.
-  const light = new SpotLight(0xffffff, 4, 0, Math.PI / 4, 1, 0);
+  // A fully soft cone with physical distance attenuation and no artificial cutoff.
+  const light = new SpotLight(0xffffff, LOCAL_LIGHT_INTENSITY, 0, Math.PI / 4, 1, 2);
   light.visible = false;
   return light;
 }
@@ -17,8 +20,8 @@ export function setLightingMode(lights: SceneLights, mode: LightingMode) {
 }
 
 export function createLantern() {
-  // Match the headlight's brightness and scale-independent reach, shining in all directions.
-  const light = new PointLight(0xffffff, 4, 0, 0);
+  // Match the headlight's intensity and falloff, shining in all directions.
+  const light = new PointLight(0xffffff, LOCAL_LIGHT_INTENSITY, 0, 2);
   light.visible = false;
   return light;
 }
