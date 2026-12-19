@@ -11,6 +11,7 @@ describe('headlight', () => {
     expect(lights.fill.visible).toBe(false);
     expect(lights.headlight.penumbra).toBe(1);
     expect(lights.headlight.decay).toBe(0);
+    expect(lights.headlight.intensity).toBe(4);
     for (const mode of ['static', 'follow'] as const) {
       setLightingMode(lights, mode);
       expect(lights.headlight.visible).toBe(false);
@@ -26,6 +27,7 @@ describe('headlight', () => {
     camera.up.set(0, 0, 1); camera.position.set(40, -30, 60); camera.lookAt(target);
     const position = camera.position.clone(), orientation = camera.quaternion.clone();
     updateHeadlight(light, camera, target);
+    expect(light.intensity).toBe(4);
     expect(light.position.distanceTo(position)).toBeLessThan(1e-8);
     expect(light.target.position.clone().sub(light.position).distanceTo(camera.getWorldDirection(new Vector3()))).toBeLessThan(1e-8);
     const angle = light.angle;

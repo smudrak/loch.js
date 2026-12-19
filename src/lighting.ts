@@ -4,7 +4,7 @@ export type LightingMode = 'static' | 'follow' | 'headlight';
 export type SceneLights = { directional: DirectionalLight; fill: HemisphereLight; headlight: SpotLight };
 
 export function createHeadlight() {
-  // A fully soft cone, with stable brightness regardless of model scale/distance.
+  // A fully soft cone, with no distance falloff by default.
   const light = new SpotLight(0xffffff, 4, 0, Math.PI / 4, 1, 0);
   light.visible = false;
   return light;
@@ -55,8 +55,12 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
   const bearingValue = document.querySelector<HTMLOutputElement>('#light-bearing-value')!;
   const clinoValue = document.querySelector<HTMLOutputElement>('#light-clino-value')!;
   const mode = document.querySelector<HTMLSelectElement>('#light-mode')!;
+  const falloff = document.querySelector<HTMLInputElement>('#light-falloff')!;
+  const falloffValue = document.querySelector<HTMLOutputElement>('#light-falloff-value')!;
+  const falloffControl = document.querySelector<HTMLElement>('#light-falloff-control')!;
   mode.value = 'static';
   bearing.value = bearing.defaultValue; clino.value = clino.defaultValue;
+  falloff.value = falloff.defaultValue;
   const angles = {
     static: { bearing: bearing.valueAsNumber, clino: clino.valueAsNumber },
     follow: { bearing: 0, clino: 0 },
@@ -70,6 +74,9 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
     if (mode.value !== 'headlight') angles[mode.value as 'static' | 'follow'] = { bearing: azimuth, clino: elevation };
     bearingValue.value = `${azimuth}°`; clinoValue.value = `${elevation}°`;
     bearing.disabled = clino.disabled = mode.value === 'headlight';
+    falloffControl.hidden = mode.value !== 'headlight';
+    falloffValue.value = String(falloff.valueAsNumber);
+    lights.headlight.decay = falloff.valueAsNumber;
     setLightingMode(lights, mode.value as LightingMode);
     bearing.title = mode.value === 'follow'
       ? 'Offset from camera: 0° toward camera, 90° right, 180° behind, 270° left'
@@ -79,6 +86,7 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
     onChange();
   }
   bearing.addEventListener('input', update); clino.addEventListener('input', update);
+  falloff.addEventListener('input', update);
   mode.addEventListener('change', () => {
     if (mode.value !== 'headlight') {
       const saved = angles[mode.value as 'static' | 'follow'];
