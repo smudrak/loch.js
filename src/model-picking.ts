@@ -1,4 +1,4 @@
-import { LineSegments, Mesh, OrthographicCamera, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from 'three';
+import { LineSegments, Mesh, Points, OrthographicCamera, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from 'three';
 
 export type PickScene = { walls: Object3D; centreline: Object3D; surface: Object3D; fullDetailWalls?: Mesh[] };
 
@@ -7,10 +7,11 @@ export function pickModelPoint(camera: Camera, pointer: Vector2, scene: PickScen
   camera.updateMatrixWorld();
   const ray = new Raycaster(); ray.setFromCamera(pointer, camera);
   ray.params.Line.threshold = lineThreshold;
+  ray.params.Points.threshold = lineThreshold;
   const result: { nearest?: Intersection } = {};
   const pickedPoint = () => result.nearest?.point.clone();
   const hits: Intersection[] = [];
-  const intersect = (object: Mesh | LineSegments) => {
+  const intersect = (object: Mesh | LineSegments | Points) => {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     if (!materials.some(material => material.visible && material.opacity > 0)) return;
     object.updateWorldMatrix(true, false);
@@ -20,14 +21,14 @@ export function pickModelPoint(camera: Camera, pointer: Vector2, scene: PickScen
   };
   const visit = (object: Object3D, accept: (object: Object3D) => boolean) => {
     if (!object.visible) return;
-    if ((object instanceof Mesh || object instanceof LineSegments) && accept(object)) intersect(object);
+    if ((object instanceof Mesh || object instanceof LineSegments || object instanceof Points) && accept(object)) intersect(object);
     for (const child of object.children) visit(child, accept);
   };
   if (scene.walls.visible) {
     if (scene.fullDetailWalls) {
       // Automatic detail hides the source meshes while displaying sampled points.
       for (const mesh of scene.fullDetailWalls) intersect(mesh);
-    } else visit(scene.walls, object => object instanceof Mesh);
+    } else visit(scene.walls, object => object instanceof Mesh || object instanceof Points);
   }
   if (!result.nearest) visit(scene.centreline, object => object instanceof LineSegments && !object.userData.surface);
   if (result.nearest) return result.nearest.point.clone();

@@ -14,8 +14,9 @@ export function largeWallMesh(batch: GeometryBatch, material: THREE.Material) {
   return new THREE.Mesh(geometry, material);
 }
 
-function previewPointMaterial(model: LargeModel) {
+export function wallPointMaterial(model?: Pick<LargeModel, 'minZ' | 'maxZ' | 'origin'>, vertexColors = false) {
   const material = new THREE.ShaderMaterial({
+    vertexColors,
     lights: true,
     uniforms: THREE.UniformsUtils.merge([THREE.ShaderLib.points.uniforms, THREE.UniformsLib.lights, { cullBackFaces: { value: false } }]),
     vertexShader: THREE.ShaderLib.points.vertexShader
@@ -62,7 +63,7 @@ export class LargeScene {
   private pointMaterial: THREE.ShaderMaterial;
 
   constructor(private group: THREE.Group, private material: THREE.Material, model: LargeModel) {
-    this.pointMaterial = previewPointMaterial(model);
+    this.pointMaterial = wallPointMaterial(model);
   }
 
   setCulling(enabled: boolean) {

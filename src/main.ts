@@ -31,6 +31,7 @@ import { capturePresentationCamera, presentationCamera, type PresentationPose } 
 import { applySceneSettings, snapshotPresentationControls } from './presentation-scene';
 import { PresentationGuides } from './presentation-guides';
 import { readPresentationXml } from './presentation-file';
+import { importedMeshObject } from './mesh-import';
 import './style.css';
 
 initializeAbout();
@@ -149,10 +150,13 @@ wallsCulling.checked = false;
 function applyWallCulling() {
   const side = wallsCulling.checked ? THREE.FrontSide : THREE.DoubleSide;
   const materials = new Set<THREE.Material>();
-  for (const child of walls.children) if (child instanceof THREE.Mesh) {
+  for (const child of walls.children) if (child instanceof THREE.Mesh || child instanceof THREE.Points) {
     for (const material of Array.isArray(child.material) ? child.material : [child.material]) materials.add(material);
   }
-  for (const material of materials) if (material.side !== side) { material.side = side; material.needsUpdate = true; }
+  for (const material of materials) {
+    if (material.side !== side) { material.side = side; material.needsUpdate = true; }
+    if (material instanceof THREE.ShaderMaterial && material.uniforms.cullBackFaces) material.uniforms.cullBackFaces.value = wallsCulling.checked;
+  }
   largeScene?.setCulling(wallsCulling.checked);
 }
 wallsCulling.addEventListener('change', () => { applyWallCulling(); invalidateView(); });
@@ -322,6 +326,7 @@ function draw(model: Model, label: string) {
   const bounds = new THREE.Box3();
   for (const p of model.stations.values()) bounds.expandByPoint(new THREE.Vector3(...p));
   for (const scrap of model.scraps) for (const p of scrap.points) bounds.expandByPoint(new THREE.Vector3(...p));
+  for (const mesh of model.meshes ?? []) { bounds.expandByPoint(new THREE.Vector3(...mesh.min)); bounds.expandByPoint(new THREE.Vector3(...mesh.max)); }
   for (const surface of model.surfaces) for (let i = 0; i < surface.heights.length; i++) {
     bounds.expandByPoint(new THREE.Vector3(...surfacePoint(surface, i, surface.heights[i])));
   }
@@ -342,12 +347,15 @@ function draw(model: Model, label: string) {
     walls.add(new THREE.Mesh(g, wallMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .85, metalness: 0 }))));
   }
   updateProjectTitle(model.title, label);
+  for (const mesh of model.meshes ?? []) walls.add(importedMeshObject(mesh, origin, model));
   centreline.setModel(model, origin);
   for (const surface of model.surfaces) surfaceScene.add(surface, origin);
   updateLegend(model);
   applyWallCulling();
   applyWallAppearance();
-  setStatusText(status, `${label} · ${model.scraps.length} scraps · ${model.shots.length} centerline segments`);
+  const imported = model.meshes?.[0];
+  setStatusText(status, imported ? `${label} · ${imported.positions.length / 3} vertices · ${imported.points ? 'point cloud' : `${(imported.indices?.length ?? imported.positions.length / 3) / 3} triangles`}`
+    : `${label} · ${model.scraps.length} scraps · ${model.shots.length} centerline segments`);
   setCameraView(camera, controls, activeBox, 'fit');
 }
 async function loadFile(file: File) {

@@ -6,7 +6,8 @@ import { generateLRUDWalls, loxLRUDLegs, readLoxLRUD } from './lrud';
 /** Therion lxFile chunks, matching loch/lxFile.{h,cxx} (little endian). */
 export type Point = [number, number, number];
 export type Scrap = { points: Point[]; triangles: [number, number, number][] };
-export type Model = { title?: string; scraps: Scrap[]; stations: Map<number, Point>; stationDetails: Station[]; shots: Shot[]; minZ: number; maxZ: number; surfaces: Surface[] };
+export type MeshData = { positions: Float32Array; normals?: Float32Array; colors?: Float32Array; indices?: Uint16Array | Uint32Array; points: boolean; min: Point; max: Point };
+export type Model = { title?: string; scraps: Scrap[]; meshes?: MeshData[]; stations: Map<number, Point>; stationDetails: Station[]; shots: Shot[]; minZ: number; maxZ: number; surfaces: Surface[] };
 const LIMIT = 50_000_000;
 export function parseLox(buffer: ArrayBuffer): Model {
   const d = new DataView(buffer); let p = 0;

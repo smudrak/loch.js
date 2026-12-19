@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, OrthographicCamera,
-  PerspectiveCamera, PlaneGeometry, BufferGeometry, Vector2, Vector3 } from 'three';
+  PerspectiveCamera, PlaneGeometry, BufferGeometry, Points, PointsMaterial, Vector2, Vector3 } from 'three';
 import { pickModelPoint, pickingLineThreshold } from '../src/model-picking';
 
 function fixture(orthographic = false) {
@@ -21,6 +21,13 @@ function line(surface: boolean) {
 }
 
 describe('model focus picking', () => {
+  it('picks an imported point cloud before terrain and respects wall visibility', () => {
+    const { camera, scene } = fixture();
+    scene.walls.add(new Points(new BufferGeometry().setFromPoints([new Vector3(0, 0, 2)]), new PointsMaterial()));
+    scene.surface.add(plane(5, true));
+    expect(pickModelPoint(camera, new Vector2(), scene, .1)?.z).toBeCloseTo(2);
+    scene.walls.visible = false; expect(pickModelPoint(camera, new Vector2(), scene, .1)?.z).toBeCloseTo(5);
+  });
   it.each([false, true])('picks cave walls through transparent and opaque terrain (orthographic %s)', orthographic => {
     const { camera, scene } = fixture(orthographic);
     scene.walls.add(plane(0)); const surface = plane(5, true); scene.surface.add(surface);
