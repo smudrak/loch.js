@@ -1,3 +1,4 @@
+import type { FileBytes } from './file-source';
 import { decodeSurveyText, surveyTextReferences, SURVEY_TEXT_BYTES } from './lox-title';
 import { resolveShots, undergroundShotRange, SHOT_NOT_VISIBLE, type Shot, type ShotReference } from './lox-shots';
 import { bitmapRecord, surfaceRecord, surfacePoint, type Surface, type SurfaceRecord, type BitmapRecord } from './lox-surface';
@@ -7,7 +8,7 @@ import { generateLRUDWalls, loxLRUDLegs, readLoxLRUD } from './lrud';
 
 export const READ_BYTES = 8 * 1024 * 1024;
 export const BATCH_TRIANGLES = 65_536;
-type Source = Pick<Blob, 'size' | 'slice'>;
+type Source = Pick<FileBytes, 'size' | 'slice'>;
 type Scrap = { points: number; triangles: number; pointOffset: number; triangleOffset: number };
 export type LargeModel = {
   title?: string;

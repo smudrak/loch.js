@@ -22,7 +22,11 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
     }
   },
   "bundle": {
@@ -36,6 +40,52 @@
       "icons/icon.ico"
     ],
     "category": "Education",
-    "shortDescription": "3D cave model viewer"
+    "shortDescription": "3D cave model viewer",
+    "fileAssociations": [
+      {
+        "ext": [
+          "lox"
+        ],
+        "name": "Therion cave model",
+        "description": "Therion cave model",
+        "mimeType": "model/therion-lox",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "stl"
+        ],
+        "name": "STL mesh",
+        "description": "STL mesh",
+        "mimeType": "model/stl",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ply"
+        ],
+        "name": "PLY mesh or point cloud",
+        "description": "PLY mesh or point cloud",
+        "mimeType": "model/x-ply",
+        "role": "Viewer"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "files": {
+          "usr/share/mime/packages/loch-js.xml": "packaging/loch-js-mime.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "usr/share/mime/packages/loch-js.xml": "packaging/loch-js-mime.xml"
+        }
+      },
+      "appimage": {
+        "files": {
+          "usr/share/mime/packages/loch-js.xml": "packaging/loch-js-mime.xml"
+        }
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import type { FileBytes } from './file-source';
 import * as THREE from 'three';
 import type { Model } from './lox';
 import { parseMeshFile } from './mesh-import';
@@ -40,7 +41,7 @@ export function prepareMeshModel(model: Model, progress: Progress): Model {
   return { ...model, meshes };
 }
 
-export async function loadMeshModel(file: Blob, format: 'stl' | 'ply', progress: Progress) {
+export async function loadMeshModel(file: FileBytes, format: 'stl' | 'ply', progress: Progress) {
   progress({ phase: 'Reading file', fraction: 0 });
   const buffer = new Uint8Array(file.size);
   for (let offset = 0; offset < file.size; offset += READ_BYTES) {

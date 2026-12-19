@@ -38,6 +38,8 @@ Requires Node.js 22+ and npm. `npm install && npm test && npm run dev`. Producti
 
 Desktop: install Rust, platform [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/), and `npm install`. Run `npm run tauri dev`; bundle with `npm run tauri build`. Linux AppImage/DEB requires WebKitGTK 4.1 etc. Windows packages need WebView2 (provided or installed by Windows/installer). macOS builds need Xcode command-line tools.
 
+Desktop installers register **.lox**, **.stl** and **.ply** files with loch.js. Opening one from the file manager launches the app or opens it in the existing window. Install the updated package to register these types; if another application is already the default, choose loch.js through the system’s Open With/default-app settings. Linux packages include MIME definitions; standalone AppImages need desktop integration for file-manager associations. Files opened this way use the same loading progress and bounded reads as File → Open, including large LOX files.
+
 Desktop builds use their bundled frontend without a PWA service worker. On launch, the native app removes any service workers and cached pages left by older desktop versions and reloads once if needed. Updating or reinstalling therefore recovers from the old desktop PWA cache automatically. Browser and Android PWA builds retain offline caching.
 
 ## CI and publishing

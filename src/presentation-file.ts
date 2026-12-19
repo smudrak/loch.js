@@ -1,7 +1,8 @@
+import type { FileBytes } from './file-source';
 const MAX_XML_BYTES = 5 * 1024 * 1024;
 
 /** Detect animation XML before touching the loaded model; large binary files need only a prefix read. */
-export async function readPresentationXml(file: Blob): Promise<string | undefined> {
+export async function readPresentationXml(file: FileBytes): Promise<string | undefined> {
   const prefix = await file.slice(0, 512).text();
   if (!/^\s*</u.test(prefix)) return;
   if (file.size > MAX_XML_BYTES) throw new Error('Animation XML exceeds the 5 MiB size limit.');

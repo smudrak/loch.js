@@ -1,3 +1,4 @@
+import { fileFromWorker, type WorkerFile } from './file-source';
 import { streamLargeLox } from './large-lox';
 
 let acknowledge: (() => void) | undefined;
@@ -7,11 +8,11 @@ function send(message: object, transfer: Transferable[] = []) {
     self.postMessage(message, { transfer });
   });
 }
-self.onmessage = async (event: MessageEvent<{ file?: File; acknowledge?: boolean }>) => {
+self.onmessage = async (event: MessageEvent<{ file?: WorkerFile; acknowledge?: boolean }>) => {
   if (event.data.acknowledge) { acknowledge?.(); acknowledge = undefined; return; }
   if (!event.data.file) return;
   try {
-    const model = await streamLargeLox(event.data.file, {
+    const model = await streamLargeLox(fileFromWorker(event.data.file), {
       progress: progress => self.postMessage({ type: 'progress', ...progress }),
       ready: model => send({ type: 'ready', model }),
       surface: surface => send({ type: 'surface', surface }, [surface.heights.buffer, ...(surface.bitmap ? [surface.bitmap.data.buffer] : [])]),

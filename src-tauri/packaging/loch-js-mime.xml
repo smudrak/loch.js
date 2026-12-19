@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="model/therion-lox"><comment>Therion cave model</comment><glob pattern="*.lox"/></mime-type>
+  <mime-type type="model/stl"><comment>STL mesh</comment><glob pattern="*.stl"/></mime-type>
+  <mime-type type="model/x-ply"><comment>PLY mesh or point cloud</comment><glob pattern="*.ply"/></mime-type>
+</mime-info>

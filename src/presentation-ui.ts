@@ -1,3 +1,4 @@
+import type { ReadableFile } from './file-source';
 import { Presentation, type LxaCamera } from './presentation';
 import { PresentationTimeline, type PresentationPose } from './presentation-timeline';
 import { PresentationPlayer } from './presentation-player';
@@ -6,7 +7,7 @@ import { initializeSaveFile } from './save-image';
 import { readPresentationXml } from './presentation-file';
 
 type Host = { capture(): LxaCamera; walker(): boolean; apply(pose: PresentationPose): void; canPlay(): boolean;
-  playing(active: boolean): void; error(error: unknown, file?: File): void };
+  playing(active: boolean): void; error(error: unknown, file?: ReadableFile): void };
 export function initializePresentation(host: Host) {
   let document = Presentation.create(), timeline = new PresentationTimeline([], true), filename = 'presentation.lxa', dirty = false, appliedScene = -1;
   const panel = globalThis.document.querySelector<HTMLDialogElement>('#presentation-panel')!;
@@ -90,7 +91,7 @@ export function initializePresentation(host: Host) {
     edit.close(); select();
   });
   globalThis.document.querySelector('#presentation-edit-cancel')!.addEventListener('click', () => edit.close());
-  async function loadFile(file: File, xml?: string) {
+  async function loadFile(file: ReadableFile, xml?: string) {
     player.stop();
     try {
       const source = xml ?? await readPresentationXml(file);

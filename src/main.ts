@@ -33,6 +33,8 @@ import { PresentationGuides } from './presentation-guides';
 import { readPresentationXml } from './presentation-file';
 import { importedMeshObject, ImportedMeshScene } from './mesh-scene';
 import type { MeshProgress } from './mesh-load';
+import { fileForWorker, type ReadableFile } from './file-source';
+import { initializeNativeOpen } from './native-open';
 import './style.css';
 
 initializeAbout();
@@ -64,7 +66,7 @@ let openRequest = 0;
 let largeWorker: Worker | undefined;
 let loadingLargeWalls = false;
 let largeScene: LargeScene | undefined;
-let largeModel: { name: string; model: LargeModel; file: File } | undefined;
+let largeModel: { name: string; model: LargeModel; file: ReadableFile } | undefined;
 let sceneDirty = true;
 let viewRefined = false;
 let loadingError = false;
@@ -72,7 +74,7 @@ let lastViewChange = performance.now();
 let progressiveView: ProgressiveView | undefined;
 let preparationPending = false;
 let preparation: WallPreparation | undefined;
-let meshLoad: { file: File; worker?: Worker; scene?: ImportedMeshScene; preparation?: WallPreparation; summary?: string; phase: string } | undefined;
+let meshLoad: { file: ReadableFile; worker?: Worker; scene?: ImportedMeshScene; preparation?: WallPreparation; summary?: string; phase: string } | undefined;
 let collapseAfterRender = false;
 function showMeshProgress(progress: MeshProgress) {
   if (!meshLoad) return;
@@ -375,7 +377,7 @@ function draw(model: Model, label: string) {
   if (meshLoad) meshLoad.summary = summary; else setStatusText(status, summary);
   setCameraView(camera, controls, activeBox, 'fit');
 }
-async function loadFile(file: File) {
+async function loadFile(file: ReadableFile) {
   const request = ++openRequest;
   try {
     const xml = await readPresentationXml(file);
@@ -411,7 +413,7 @@ async function loadFile(file: File) {
   catch (e) { if (id === loadId) reportLoadError(e, { phase, file }); }
 }
 
-function loadMeshFile(file: File, format: 'stl' | 'ply', id: number) {
+function loadMeshFile(file: ReadableFile, format: 'stl' | 'ply', id: number) {
   const worker = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' });
   const load = { file, worker, phase: 'Reading file' } as NonNullable<typeof meshLoad>;
   meshLoad = load; showMeshProgress({ phase: load.phase, fraction: 0 });
@@ -432,10 +434,10 @@ function loadMeshFile(file: File, format: 'stl' | 'ply', id: number) {
       } else if (event.data.type === 'error') fail(Object.assign(new Error(event.data.error.message), event.data.error));
     } catch (error) { fail(error); }
   };
-  worker.postMessage({ file, format });
+  worker.postMessage({ file: fileForWorker(file), format });
 }
 
-function loadLargeFile(file: File, id: number) {
+function loadLargeFile(file: ReadableFile, id: number) {
   const worker = new Worker(new URL('./large-lox.worker.ts', import.meta.url), { type: 'module' });
   largeWorker = worker;
   loadingLargeWalls = true;
@@ -503,7 +505,7 @@ function loadLargeFile(file: File, id: number) {
       }
     } catch (error) { stop(error); }
   };
-  worker.postMessage({ file });
+  worker.postMessage({ file: fileForWorker(file) });
 }
 function updateLargeStatus() {
   if (!largeModel || largeWorker || loadingError || (preparationPending && walls.visible)) return;
@@ -631,4 +633,6 @@ async function loadSample() {
   }
   catch (e) { if (loadId === 0) reportLoadError(e, { phase, source }); }
 }
-void loadSample();
+void initializeNativeOpen(loadFile, (error, name) => {
+  menus.expand(); showLoadError(status, error, { phase: 'Opening associated file', source: name || 'Native file' });
+}).then(opened => { if (!opened) void loadSample(); });
