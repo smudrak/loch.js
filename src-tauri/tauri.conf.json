@@ -86,6 +86,16 @@
           "usr/share/mime/packages/loch-js.xml": "packaging/loch-js-mime.xml"
         }
       }
+    },
+    "windows": {
+      "wix": {
+        "fragmentPaths": [
+          "windows/open-with.wxs"
+        ],
+        "componentRefs": [
+          "LochOpenWith"
+        ]
+      }
     }
   }
 }

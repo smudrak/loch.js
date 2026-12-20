@@ -100,7 +100,7 @@ export function initializeLightControls(lights: SceneLights, getCamera: () => Ca
     falloffValue.value = String(falloff.valueAsNumber);
     lights.headlight.decay = lights.lantern.decay = falloff.valueAsNumber;
     intensityControl.hidden = directional;
-    const multiplier = 10 ** (intensity.valueAsNumber / 100);
+    const multiplier = 100 ** (intensity.valueAsNumber / 100);
     intensityValue.value = `${Number(multiplier.toFixed(2))}×`;
     intensity.setAttribute('aria-valuetext', `${intensityValue.value} default`);
     lights.headlight.intensity = lights.lantern.intensity = DEFAULT_LOCAL_INTENSITY * multiplier;

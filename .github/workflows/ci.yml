@@ -75,6 +75,11 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         with:
           args: ${{ matrix.args }}
+      - name: Verify MSI Open With registration
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./scripts/check-msi-associations.ps1 -Install
       - name: Add build version to installer filenames
         run: node scripts/name-installers.mjs
       - name: Upload desktop bundles

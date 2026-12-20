@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?if $(sys.BUILDARCH)="x86"?>
+  <?define OpenWithWin64="no"?>
+<?else?>
+  <?define OpenWithWin64="yes"?>
+<?endif?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <!-- MSI owns these values, so upgrades repair them and uninstall removes them.
+           Path is the main executable's File id in Tauri's WiX template. -->
+      <Component Id="LochOpenWith" Guid="*" Win64="$(var.OpenWithWin64)">
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe" Name="FriendlyAppName" Type="string" Value="loch.js" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".lox" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".stl" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".ply" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\DefaultIcon" Type="string" Value="&quot;[#Path]&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.lox\OpenWithProgids" Name="loch.js.lox" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.stl\OpenWithProgids" Name="loch.js.stl" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.ply\OpenWithProgids" Name="loch.js.ply" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\sk.speleo.lochjs\Capabilities" Name="ApplicationName" Type="string" Value="loch.js" />
+        <RegistryValue Root="HKLM" Key="Software\sk.speleo.lochjs\Capabilities" Name="ApplicationDescription" Type="string" Value="3D cave and mesh viewer" />
+        <RegistryValue Root="HKLM" Key="Software\sk.speleo.lochjs\Capabilities\FileAssociations" Name=".lox" Type="string" Value="loch.js.lox" />
+        <RegistryValue Root="HKLM" Key="Software\sk.speleo.lochjs\Capabilities\FileAssociations" Name=".stl" Type="string" Value="loch.js.stl" />
+        <RegistryValue Root="HKLM" Key="Software\sk.speleo.lochjs\Capabilities\FileAssociations" Name=".ply" Type="string" Value="loch.js.ply" />
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="loch.js" Type="string" Value="Software\sk.speleo.lochjs\Capabilities" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
