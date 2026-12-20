@@ -8,14 +8,15 @@
   <Fragment>
     <DirectoryRef Id="INSTALLDIR">
       <!-- MSI owns these values, so upgrades repair them and uninstall removes them.
-           Path is the main executable's File id in Tauri's WiX template. -->
+           Use INSTALLDIR rather than a cross-feature file reference (ICE69).
+           The MSI check verifies the executable name against Tauri's File table. -->
       <Component Id="LochOpenWith" Guid="*" Win64="$(var.OpenWithWin64)">
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe" Name="FriendlyAppName" Type="string" Value="loch.js" KeyPath="yes" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".lox" Type="string" Value="" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".stl" Type="string" Value="" />
         <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\SupportedTypes" Name=".ply" Type="string" Value="" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\DefaultIcon" Type="string" Value="&quot;[#Path]&quot;,0" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]loch_js.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\loch_js.exe\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]loch_js.exe&quot; &quot;%1&quot;" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.lox\OpenWithProgids" Name="loch.js.lox" Type="string" Value="" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.stl\OpenWithProgids" Name="loch.js.stl" Type="string" Value="" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.ply\OpenWithProgids" Name="loch.js.ply" Type="string" Value="" />

@@ -25,8 +25,8 @@ foreach ($package in $packages) {
     $capabilities = "Software\$($config.identifier)\Capabilities"
     $expected = @(
         @($applicationKey, 'FriendlyAppName', $config.productName),
-        @("$applicationKey\DefaultIcon", '', '"[#Path]",0'),
-        @("$applicationKey\shell\open\command", '', '"[#Path]" "%1"'),
+        @("$applicationKey\DefaultIcon", '', ('"[INSTALLDIR]{0}",0' -f $binary)),
+        @("$applicationKey\shell\open\command", '', ('"[INSTALLDIR]{0}" "%1"' -f $binary)),
         @($capabilities, 'ApplicationName', $config.productName),
         @($capabilities, 'ApplicationDescription', '3D cave and mesh viewer'),
         @('Software\RegisteredApplications', $config.productName, $capabilities)
@@ -73,7 +73,7 @@ foreach ($package in $packages) {
                     if (!$key) { throw "Installed registry key is missing: $($entry[0])" }
                     try {
                         $actual = $key.GetValue($entry[1], $null)
-                        if ($entry[2].Contains('[#Path]')) { continue } # Resolved file path is checked below.
+                        if ($entry[2].Contains('[INSTALLDIR]')) { continue } # Resolved paths are checked below.
                         if ($null -eq $actual -or $actual -cne $entry[2]) { throw "Incorrect installed registration: $($entry[0]) / $($entry[1])" }
                     } finally { $key.Dispose() }
                 }
@@ -82,6 +82,11 @@ foreach ($package in $packages) {
                 if ($command -notmatch '^"([^"]+)" "%1"$' -or !(Test-Path -LiteralPath $Matches[1])) {
                     throw "Installed Open With command does not quote an existing executable: $command"
                 }
+                $executablePath = $Matches[1]
+                if ([System.IO.Path]::GetFileName($executablePath) -cne $binary) { throw 'Installed Open With command uses the wrong executable.' }
+                $key = $baseKey.OpenSubKey("$applicationKey\DefaultIcon")
+                try { $icon = $key.GetValue('') } finally { $key.Dispose() }
+                if ($icon -cne ('"{0}",0' -f $executablePath)) { throw "Installed Open With icon uses the wrong path: $icon" }
                 Write-Host 'Verified installed Open With registrations and executable path.'
             } finally { $baseKey.Dispose() }
         } finally {
