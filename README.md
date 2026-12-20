@@ -34,7 +34,7 @@ Double-click (or double-tap on touchscreens) cave walls or centreline to focus o
 
 ## Development
 
-Requires Node.js 22+ and npm. `npm install && npm test && npm run dev`. Production site: `npm run build && npm run preview`. Serve the `dist` directory over HTTPS for PWA installation (localhost is also accepted). After first successful load, install the app via your browser and reopen offline.
+Use Node.js 24 LTS and npm (also used by CI). `npm install && npm test && npm run dev`. Production site: `npm run build && npm run preview`. Serve the `dist` directory over HTTPS for PWA installation (localhost is also accepted). After first successful load, install the app via your browser and reopen offline.
 
 Desktop: install Rust, platform [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/), and `npm install`. Run `npm run tauri dev`; bundle with `npm run tauri build`. Linux AppImage/DEB requires WebKitGTK 4.1 etc. Windows packages need WebView2 (provided or installed by Windows/installer). macOS builds need Xcode command-line tools.
 
