@@ -116,7 +116,7 @@
   <div class="image-save-actions"><button id="presentation-edit-cancel" type="button">Cancel</button><button type="submit">Apply</button></div>
 </form></dialog><dialog id="about-dialog" aria-labelledby="about-title"><h2 id="about-title">About loch.js</h2><dl><dt>Version</dt><dd id="app-version"></dd><dt>Commit</dt><dd><code id="build-commit"></code></dd><dt>Built</dt><dd><time id="build-date"></time></dd></dl><form method="dialog"><button autofocus>Close</button></form></dialog><dialog id="open-url-dialog" class="url-dialog" aria-labelledby="open-url-title"><h2 id="open-url-title">Open URL</h2><form>
   <label for="open-url-input">File URL</label><input id="open-url-input" type="url" required placeholder="https://…/cave.lox" autocomplete="url"/>
-  <p>Use a public file URL whose host allows browser downloads (CORS). Google Drive links are converted to direct downloads; the file must allow public browser access.</p><p id="open-url-error" role="alert"></p>
+  <p>Use a public file URL whose host allows browser downloads (CORS). Google Drive links use the Drive API; the file must be shared with anyone who has the link.</p><p id="open-url-error" role="alert"></p>
   <div class="image-save-actions"><button id="open-url-cancel" type="button">Cancel</button><button type="submit">Open</button></div>
 </form></dialog>
 <dialog id="share-url-dialog" class="url-dialog" aria-labelledby="share-url-title"><h2 id="share-url-title">Share URL</h2>
