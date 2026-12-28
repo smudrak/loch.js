@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#162531"/><link rel="icon" type="image/svg+xml" href="/icon.svg"/><title>loch.js</title></head><body><div id="app"><header id="toolbar">
   <h1><button id="about-button" type="button" aria-label="About loch.js" aria-haspopup="dialog" aria-controls="about-dialog">loch.js</button></h1>
   <nav id="menus" aria-label="Main menu">
-    <details class="menu"><summary>File</summary><div class="menu-items"><button id="open" type="button">Open…</button><button id="save-image" type="button" disabled>Save image…</button><button id="save-animation" type="button" disabled>Save animation…</button></div></details>
+    <details class="menu"><summary>File</summary><div class="menu-items"><button id="open" type="button">Open…</button><button id="open-url" type="button">Open URL…</button><button id="share-url" type="button" disabled title="Open a file from a public URL to share it">Share URL</button><button id="save-image" type="button" disabled>Save image…</button><button id="save-animation" type="button" disabled>Save animation…</button></div></details>
     <details class="menu"><summary>Scene</summary><div class="menu-items">
       <details class="control-group"><summary>Visibility</summary><div class="group-items">
         <label><input id="bounding-box" type="checkbox" checked/> Bounding box</label>
@@ -114,4 +114,12 @@
   <label>Rotation duration (s) <input id="presentation-rotation-duration" type="number" min="0.001" step="any" required/></label>
   <label><input id="presentation-walker" type="checkbox"/> Walker mode</label><label><input id="presentation-transition" type="checkbox"/> Transition view (pass through without stopping)</label>
   <div class="image-save-actions"><button id="presentation-edit-cancel" type="button">Cancel</button><button type="submit">Apply</button></div>
-</form></dialog><dialog id="about-dialog" aria-labelledby="about-title"><h2 id="about-title">About loch.js</h2><dl><dt>Version</dt><dd id="app-version"></dd><dt>Commit</dt><dd><code id="build-commit"></code></dd><dt>Built</dt><dd><time id="build-date"></time></dd></dl><form method="dialog"><button autofocus>Close</button></form></dialog><script type="module" src="/src/main.ts"></script></body></html>
+</form></dialog><dialog id="about-dialog" aria-labelledby="about-title"><h2 id="about-title">About loch.js</h2><dl><dt>Version</dt><dd id="app-version"></dd><dt>Commit</dt><dd><code id="build-commit"></code></dd><dt>Built</dt><dd><time id="build-date"></time></dd></dl><form method="dialog"><button autofocus>Close</button></form></dialog><dialog id="open-url-dialog" class="url-dialog" aria-labelledby="open-url-title"><h2 id="open-url-title">Open URL</h2><form>
+  <label for="open-url-input">File URL</label><input id="open-url-input" type="url" required placeholder="https://…/cave.lox" autocomplete="url"/>
+  <p>Use a public file URL whose host allows browser downloads (CORS). Google Drive links are converted to direct downloads; the file must allow public browser access.</p><p id="open-url-error" role="alert"></p>
+  <div class="image-save-actions"><button id="open-url-cancel" type="button">Cancel</button><button type="submit">Open</button></div>
+</form></dialog>
+<dialog id="share-url-dialog" class="url-dialog" aria-labelledby="share-url-title"><h2 id="share-url-title">Share URL</h2>
+  <label for="share-url-output">Link to this file in loch.js</label><input id="share-url-output" type="text" readonly/>
+  <p id="share-url-message" role="status"></p><div class="image-save-actions"><button id="share-url-close" type="button">Close</button><button id="share-url-copy" type="button">Copy link</button></div>
+</dialog><script type="module" src="/src/main.ts"></script></body></html>

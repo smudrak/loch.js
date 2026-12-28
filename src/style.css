@@ -131,3 +131,10 @@ header.compact:not(.collapsed)~main #project-title{top:calc(34px + 1.4rem + 16px
 #presentation-edit-dialog label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
 #presentation-edit-dialog input:not([type=checkbox]){width:170px;max-width:50%;padding:6px;background:#09131c;color:inherit;border:1px solid #678599;border-radius:4px;font:inherit}
 #presentation-edit-dialog label:has(input[type=checkbox]){justify-content:flex-start}
+
+.url-dialog{width:min(700px,calc(100% - 32px));padding:24px;border:1px solid #678599;border-radius:12px;background:#162531;color:#eaf3ff}
+.url-dialog::backdrop{background:#0009}
+.url-dialog h2{margin:0 0 20px;font-size:1.25rem}
+.url-dialog input{display:block;width:100%;margin-top:8px;padding:8px;border:1px solid #678599;border-radius:4px;background:#09131c;color:inherit;font:inherit}
+.url-dialog p{font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+#open-url-error{color:#ffb0a8}

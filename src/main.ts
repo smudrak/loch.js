@@ -35,6 +35,8 @@ import { importedMeshObject, ImportedMeshScene } from './mesh-scene';
 import type { MeshProgress } from './mesh-load';
 import { fileForWorker, type ReadableFile } from './file-source';
 import { initializeNativeOpen } from './native-open';
+import { fetchUrlFile, fileUrl, VIEWER_URL } from './url-file';
+import { initializeUrlCommands } from './url-ui';
 import './style.css';
 
 initializeAbout();
@@ -64,6 +66,8 @@ const activeOrigin = new THREE.Vector3();
 let imageName = 'Sample cave';
 let loadId = 0;
 let openRequest = 0;
+let urlAbort: AbortController | undefined;
+let pendingSourceUrl: string | undefined;
 let largeWorker: Worker | undefined;
 let loadingLargeWalls = false;
 let largeScene: LargeScene | undefined;
@@ -335,6 +339,7 @@ function updateLegend(model: Pick<Model, 'minZ' | 'maxZ'>) {
   legend.innerHTML = `<span>${model.maxZ.toFixed(1)} m</span><div class="ramp" style="--low:${low};--high:${high}"></div><span>${model.minZ.toFixed(1)} m</span>`;
 }
 function updateProjectTitle(title: string | undefined, filename: string) {
+  urlCommands.setSource(pendingSourceUrl);
   projectTitle.textContent = displayProjectTitle(title, filename); projectTitle.hidden = false;
   imageName = filename;
 }
@@ -378,8 +383,28 @@ function draw(model: Model, label: string) {
   if (meshLoad) meshLoad.summary = summary; else setStatusText(status, summary);
   setCameraView(camera, controls, activeBox, 'fit');
 }
-async function loadFile(file: ReadableFile) {
+async function loadUrl(source: string) {
   const request = ++openRequest;
+  urlAbort?.abort();
+  const abort = new AbortController(); urlAbort = abort;
+  menus.expand(); setStatusText(status, 'Downloading file…'); setStatusProgress(status, 0);
+  try {
+    source = fileUrl(source).href;
+    const file = await fetchUrlFile(source, abort.signal, fraction => {
+      if (request !== openRequest) return;
+      setStatusText(status, `Downloading file${fraction === null ? '…' : ` · ${Math.round(fraction * 100)}%`}`);
+      setStatusProgress(status, fraction);
+    });
+    if (request === openRequest) await loadFile(file, source);
+  } catch (error) {
+    if (request === openRequest && !abort.signal.aborted) {
+      menus.expand(); showLoadError(status, error, { phase: 'Downloading file from URL', source });
+    }
+  } finally { if (urlAbort === abort) urlAbort = undefined; }
+}
+async function loadFile(file: ReadableFile, sourceUrl?: string) {
+  const request = ++openRequest;
+  urlAbort?.abort(); urlAbort = undefined;
   try {
     const xml = await readPresentationXml(file);
     if (request !== openRequest) return;
@@ -389,6 +414,7 @@ async function loadFile(file: ReadableFile) {
     return;
   }
   presentation.player.stop(); presentation.resetScene();
+  pendingSourceUrl = sourceUrl; urlCommands.setSource();
   const id = ++loadId;
   collapseAfterRender = false;
   menus.expand();
@@ -521,6 +547,7 @@ function finishFileLoading() {
 }
 detail.addEventListener('change', () => { loadingError = false; invalidateView(); });
 const chooser = document.querySelector<HTMLInputElement>('#file')!;
+const urlCommands = initializeUrlCommands(loadUrl);
 chooser.addEventListener('change', () => { if (chooser.files?.[0]) void loadFile(chooser.files[0]); });
 document.querySelector<HTMLInputElement>('#walls')!.addEventListener('change', e => { walls.visible = (e.target as HTMLInputElement).checked; invalidateView(); });
 document.querySelector<HTMLInputElement>('#lines')!.addEventListener('change', e => { lines.visible = (e.target as HTMLInputElement).checked; invalidateView(); });
@@ -534,7 +561,7 @@ const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if
 new ResizeObserver(resize).observe(canvas); resize();
 function frame(time = performance.now()) {
   requestAnimationFrame(frame);
-  saveImageButton.disabled = imageExport.busy || activeBox.isEmpty() || Boolean(largeWorker) || Boolean(meshLoad)
+  saveImageButton.disabled = imageExport.busy || activeBox.isEmpty() || Boolean(largeWorker) || Boolean(meshLoad) || Boolean(urlAbort)
     || loadingLargeWalls || preparationPending || surfaceScene.loading;
   saveAnimationButton.disabled = saveImageButton.disabled;
   presentation.refresh();
@@ -626,14 +653,19 @@ async function loadSample() {
     if (!response.ok) throw new Error(`Sample request failed: HTTP ${response.status} ${response.statusText}`);
     phase = 'Reading sample';
     const buffer = await response.arrayBuffer();
-    if (loadId !== 0) return;
+    if (loadId !== 0 || openRequest !== 0) return;
     phase = 'Parsing LOX';
     const model = parseLox(buffer);
     phase = 'Rendering model';
+    pendingSourceUrl = `${VIEWER_URL}sample/demo.lox`;
     draw(model, 'Sample cave');
   }
-  catch (e) { if (loadId === 0) reportLoadError(e, { phase, source }); }
+  catch (e) { if (loadId === 0 && openRequest === 0) reportLoadError(e, { phase, source }); }
 }
 void initializeNativeOpen(loadFile, (error, name) => {
   menus.expand(); showLoadError(status, error, { phase: 'Opening associated file', source: name || 'Native file' });
-}).then(opened => { if (!opened) void loadSample(); });
+}).then(opened => {
+  if (opened || openRequest !== 0) return;
+  const source = new URLSearchParams(location.search).get('openurl');
+  if (source !== null) void loadUrl(source); else void loadSample();
+});
